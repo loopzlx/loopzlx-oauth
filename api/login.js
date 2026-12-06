@@ -2,11 +2,11 @@
  *
  * 环境变量（Vercel → Settings → Environment Variables）：
  *   GITHUB_CLIENT_ID      OAuth App 的 Client ID（公开）
- *   GITHUB_CLIENT_SECRET  OAuth App 的 Client Secret（敏感，Only 服务端用）
+ *   GITHUB_CLIENT_SECRET  OAuth App 的 Client Secret（敏感，只在服务端用）
  *   SITE_ORIGIN           允许登录的站点域名，英文逗号分隔，不带路径、不带结尾斜杠
- *                         例：https://loopzlx.vercel.app,https://loopzlx-preview.vercel.app,http://localhost:8080
- *   OAUTH_BASE            可选。本服务的对外地址，用来拼 redirect_uri，默认取请求的 host
- *                         例：https://loopzlx-oauth.vercel.app
+ *                         例：https://loopzlx.vercel.app,https://*.vercel.app,http://localhost:8080
+ *                         支持 * 通配，只匹配一层子域
+ *   OAUTH_BASE            本服务的对外地址，用来拼 redirect_uri，默认取请求的 host
  *                         固定写死它，预览域名上点登录也能回到同一个 callback（GitHub 只认一个回调地址）。
  */
 const GH = 'https://github.com';
@@ -36,21 +36,37 @@ const cookie = (name, value, maxAge) =>
 
 module.exports = async (req, res) => {
   const cid = process.env.GITHUB_CLIENT_ID || '';
-  if (!cid) return res.status(500).send('missing GITHUB_CLIENT_ID');
-
   const u = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
-  if (u.searchParams.get('client_id') !== cid) return res.status(400).send('bad client_id');
+  const want = u.searchParams.get('origin') || '';
+  const got = u.searchParams.get('client_id') || '';
 
-  const site = pickSite(u.searchParams.get('origin'));
-  if (!site) return res.status(500).send('missing SITE_ORIGIN');
+  if (!cid) {
+    console.log('[lzx-oauth] login missing GITHUB_CLIENT_ID');
+    return res.status(500).send('missing GITHUB_CLIENT_ID');
+  }
+  if (got !== cid) {
+    console.log('[lzx-oauth] login bad client_id ' + JSON.stringify({ got: got.slice(0, 8) + '…', want: cid.slice(0, 8) + '…' }));
+    return res.status(400).send('bad client_id');
+  }
+
+  const site = pickSite(want);
+  if (!site) {
+    console.log('[lzx-oauth] login missing SITE_ORIGIN');
+    return res.status(500).send('missing SITE_ORIGIN');
+  }
 
   const base = (process.env.OAUTH_BASE || `https://${req.headers.host || ''}`).replace(/\/+$/, '');
   const state = randomUUID();
+  const redirectUri = base + '/api/callback';
   const loc = `${GH}/login/oauth/authorize`
     + `?client_id=${encodeURIComponent(cid)}`
     + '&scope=public_repo'
     + `&state=${state}`
-    + `&redirect_uri=${encodeURIComponent(base + '/api/callback')}`;
+    + `&redirect_uri=${encodeURIComponent(redirectUri)}`;
+
+  console.log('[lzx-oauth] login ' + JSON.stringify({
+    want, site, base, redirectUri, origins: allowed().length,
+  }));
 
   res.setHeader('Set-Cookie', [
     cookie('lzx_state', state, 600),

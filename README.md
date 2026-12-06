@@ -38,3 +38,7 @@ curl -si "https://<本项目域名>/api/callback?state=x&code=y" | head -1   # �
 
 - 若仓库里加了 `package.json` 且写了 `"type": "module"`，把两个文件改成 `.cjs`，或把 `module.exports` 换成 `export default async function handler`。
 - 申请的 scope 是 `public_repo`，比 fine-grained token 宽，只用于评论/留言/排行榜写操作。
+
+## 状态
+
+Git 已接入 Vercel 项目 `loopzlx-oauth`，`main` 每次推送自动部署；`SITE_ORIGIN` 支持 `https://*.vercel.app` 通配。

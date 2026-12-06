@@ -15,10 +15,20 @@ const { randomUUID } = require('crypto');
 const allowed = () => String(process.env.SITE_ORIGIN || '')
   .split(',').map((x) => x.trim().replace(/\/+$/, '')).filter(Boolean);
 
+const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+// 白名单条目支持通配：https://*.vercel.app 匹配单层子域（预览域名都是单层 label）
+const matches = (entry, site) => {
+  if (entry === site) return true;
+  if (entry.indexOf('*') < 0) return false;
+  try { return new RegExp('^' + esc(entry).replace(/\*/g, '[^.]+') + '$').test(site); } catch (e) { return false; }
+};
+
 const pickSite = (want) => {
   const list = allowed();
   const w = String(want || '').trim().replace(/\/+$/, '');
-  return list.indexOf(w) >= 0 ? w : (list[0] || '');
+  if (!w) return list[0] || '';
+  const hit = list.filter((e) => matches(e, w))[0];
+  return hit ? w : (list.filter((e) => e.indexOf('*') < 0)[0] || list[0] || '');
 };
 
 const cookie = (name, value, maxAge) =>

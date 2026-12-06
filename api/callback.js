@@ -26,9 +26,17 @@ module.exports = async (req, res) => {
     return res.status(400).send('state mismatch');
   }
 
+const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+// 白名单条目支持通配：https://*.vercel.app 匹配单层子域（预览域名都是单层 label）
+const matches = (entry, site) => {
+  if (entry === site) return true;
+  if (entry.indexOf('*') < 0) return false;
+  try { return new RegExp('^' + esc(entry).replace(/\*/g, '[^.]+') + '$').test(site); } catch (e) { return false; }
+};
+
   const list = allowed();
   const site = decodeURIComponent(readCookie(req, 'lzx_site'));
-  const target = list.indexOf(site) >= 0 ? site : (list[0] || '');
+  const target = site && list.some((e) => matches(e, site)) ? site : (list.filter((e) => e.indexOf('*') < 0)[0] || list[0] || '');
 
   let token = '', error = '';
   if (u.searchParams.get('error')) {

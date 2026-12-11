@@ -42,3 +42,4 @@ curl -si "https://<本项目域名>/api/callback?state=x&code=y" | head -1   # �
 ## 状态
 
 Git 已接入 Vercel 项目 `loopzlx-oauth`，`main` 每次推送自动部署；`SITE_ORIGIN` 支持 `https://*.vercel.app` 通配。
+- 白名单同时包含 `https://loopzlx.github.io`（GitHub Pages 访问入口），避免回调把 token postMessage 给错误域名。
